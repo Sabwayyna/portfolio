@@ -138,7 +138,7 @@ function createGroup(side, groups, params) {
  * component. `groups` is the shape the JSX populates, one entry per side.
  */
 export function createMeta(refs, params) {
-  const { groups, list, loader, cut, live } = refs;
+  const { groups, loader, cut, live } = refs;
   const left = createGroup("left", groups, params);
   const right = createGroup("right", groups, params);
 
@@ -153,93 +153,47 @@ export function createMeta(refs, params) {
     );
   };
 
-  // layout: { textK, tight, viewW } — the band state, passed in rather than
-  // read, so this stays a pure function of the window it is told about.
-  const style = ({ textK, tight, viewW }) => {
-    // Everything downstream is derived from this one figure: the box height,
-    // so the filter region, so where the corner offset has to drop the box to.
-    const bigVw = params.nameSize * textK * (tight ? params.tightName : 1);
-    const big = `${bigVw}vw`;
-    const small = `${params.idxSize * textK}vw`;
+  // Both lockups hang under the front card, one from each of its corners.
+  // card: { w, h } of that card in px, and everything is sized off it.
+  const style = ({ card, viewW, viewH }) => {
+    const big = Math.max(15, Math.min(26, card.w * 0.043));
+    const small = Math.max(12, big * 0.72);
     const bigFace = `"${params.nameFont}", ui-sans-serif, system-ui, sans-serif`;
     const smallFace = `"${params.idxFont}", ui-sans-serif, system-ui, sans-serif`;
-    const bigWeight = `${params.nameWeight}`;
-    const smallWeight = `${params.idxWeight}`;
     // Roomy, because this box is what the filter region is measured off and
     // the blur needs somewhere to go.
-    const h = bigVw * 3;
+    const h = big * 3;
 
     for (const side of SIDES) {
       const g = groups[side];
       if (!g?.box) continue;
       const isRight = side === "right";
-
-      // In the tight band the ring is most of the screen and there is nowhere
-      // for two lockups to sit, so three of the four labels go and the name
-      // alone moves to the bottom-right corner.
-      const corner = tight && !isRight;
-      if (tight && isRight) {
-        g.box.style.display = "none";
-        continue;
-      }
-      g.box.style.display = "";
-
-      g.box.style.width = `${corner ? params.tightMetaWidth : params.metaWidth}vw`; // prettier-ignore
-      g.box.style.height = `${h}vw`;
-
-      if (corner) {
-        // The box is three times the type's height, so placing it at the
-        // offset asked for would sit the words half a box too high. Drop it by
-        // the difference and the type lands where the number says.
-        const boxPx = (h * viewW) / 100;
-        const emPx = (bigVw * viewW) / 100;
-        g.box.style.top = "auto";
-        g.box.style.left = "auto";
-        g.box.style.right = `${params.tightNameRight}px`;
-        g.box.style.bottom = `${params.tightNameBottom + emPx * 0.5 - boxPx * 0.5}px`;
-        g.box.style.transform = "none";
-      } else {
-        // Cleared rather than set, so the class on the element takes it back.
-        g.box.style.top = "";
-        g.box.style.bottom = "";
-        g.box.style.transform = "";
-        // Anchored to its own edge, so the fixed-width half of each pair — the
-        // number, the year — is the one against the margin. That is also what
-        // stops a morph shifting anything: rows are sized by their own words
-        // but justified to the same edge, so the words line up across rows.
-        g.box.style.left = isRight ? "auto" : `${params.metaLeft}vw`;
-        g.box.style.right = isRight ? `${params.metaRight}vw` : "auto";
-      }
+      g.box.style.width = `${card.w}px`;
+      g.box.style.height = `${h}px`;
+      g.box.style.left = `${(viewW - card.w) / 2}px`;
+      g.box.style.top = `${(viewH + card.h) / 2 + big * 1.9 - h / 2}px`;
 
       // All three rows, the steady one included. They have to agree exactly or
       // a word would jump as it moved between them.
       for (const layer of [...g.layers, g.plain]) {
         if (!layer) continue;
-        layer.style.justifyContent =
-          corner || isRight ? "flex-end" : "flex-start";
+        layer.style.justifyContent = isRight ? "flex-end" : "flex-start";
         const row = layer.firstElementChild;
-        row.style.gap = `${isRight ? 0 : params.metaGapL}vw`;
+        row.style.gap = isRight ? "0" : `${big * 0.7}px`;
         const [lead, trail] = row.children;
-        // The number is what goes in the corner layout. Its morph carries on
-        // underneath, so nothing needs resyncing on the way back out.
-        lead.style.display = corner ? "none" : "";
         lead.style.fontFamily = isRight ? bigFace : smallFace;
-        lead.style.fontSize = isRight ? big : small;
-        lead.style.fontWeight = isRight ? bigWeight : smallWeight;
-        trail.style.fontFamily = isRight ? smallFace : bigFace;
-        trail.style.fontSize = isRight ? small : big;
-        trail.style.fontWeight = isRight ? smallWeight : bigWeight;
+        lead.style.fontSize = `${isRight ? big : small}px`;
+        lead.style.fontWeight = `${isRight ? params.nameWeight : params.idxWeight}`;
+        trail.style.fontFamily = bigFace;
+        trail.style.fontSize = `${big}px`;
+        trail.style.fontWeight = `${params.nameWeight}`;
       }
     }
 
-    // The column and the counter are set from here too, so all the type moves
-    // as one piece across a breakpoint instead of half of it growing.
-    if (list) list.style.fontSize = `${params.listSize * textK}vw`;
     if (loader) {
       loader.style.bottom = `${params.loaderBottom}vh`;
       loader.style.fontFamily = smallFace;
-      loader.style.fontSize = small;
-      loader.style.fontWeight = smallWeight;
+      loader.style.fontSize = `${small}px`;
     }
 
     setThreshold();

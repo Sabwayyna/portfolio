@@ -1,5 +1,4 @@
 import Shell from "@/components/Shell";
-import SiteNav from "@/components/SiteNav";
 import { SITE } from "@/content/site";
 import { asset } from "@/lib/asset";
 
@@ -8,9 +7,8 @@ export const metadata = { title: "About" };
 export default function About() {
   const [hello, ...rest] = SITE.about;
   return (
-    <Shell>
-      <SiteNav current="about" />
-      <main className="about">
+    <Shell current="about">
+      <div className="about">
         <img
           src={asset("work/about/portrait.webp")}
           alt="Sabrina Wu leaning on the back of a chair"
@@ -54,7 +52,7 @@ export default function About() {
             .
           </p>
         </div>
-      </main>
+      </div>
     </Shell>
   );
 }

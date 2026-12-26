@@ -1,5 +1,7 @@
 export const SITE = {
   name: "Sabrina Wu",
+  // The middle of the ring, until someone points at a project.
+  centre: ["Sabrina Wu", "Portfolio"],
   url: "https://sabrinawu.me",
   description: "Sabrina Wu’s design portfolio.",
   email: "swu.dsgn@gmail.com",

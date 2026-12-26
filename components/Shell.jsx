@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import gsap from "gsap";
+import Rail from "./Rail";
 import RingIcon from "./RingIcon";
 import { boxOf, calm, carrying, drop, land, lift, trip } from "@/lib/handoff";
 
@@ -13,7 +14,7 @@ const useIsoLayoutEffect =
  * Wraps a project page (or About, with no slug). Lands the travelling picture
  * on the lead piece, and sends it back to the carousel on the way out.
  */
-export default function Shell({ slug, cell, children }) {
+export default function Shell({ slug, cell, current, children }) {
   const root = useRef(null);
   const leaving = useRef(false);
   const router = useRouter();
@@ -22,7 +23,15 @@ export default function Shell({ slug, cell, children }) {
     leaving.current = false;
     if (cell !== undefined) trip.cell = cell;
     trip.seen = true;
-    if (!carrying()) return;
+    if (!carrying()) {
+      if (trip.fade) {
+        window.scrollTo(0, 0);
+        gsap.fromTo(root.current.querySelector("main"), { opacity: 0 }, { opacity: 1, duration: 0.35, clearProps: "opacity" });
+      }
+      trip.fade = false;
+      return;
+    }
+    trip.fade = false;
     const lead = root.current.querySelector("[data-lead]");
     if (!lead) return drop();
     window.scrollTo(0, 0);
@@ -36,10 +45,12 @@ export default function Shell({ slug, cell, children }) {
     };
   }, [slug, cell]);
 
-  // Everything but the picture fades, then the next page takes over.
+  // The left column stays put; the page beside it fades, then the next one
+  // takes over.
   const leave = (href) => {
     leaving.current = true;
-    gsap.to(root.current, {
+    trip.fade = href !== "/";
+    gsap.to(root.current.querySelector("main"), {
       opacity: 0,
       duration: 0.22,
       onComplete: () => router.push(href),
@@ -81,16 +92,16 @@ export default function Shell({ slug, cell, children }) {
     if (a.dataset.home !== undefined) {
       e.preventDefault();
       home();
-    } else if (a.dataset.project && !leaving.current && !calm()) {
+    } else if (a.closest(".rail") && !a.target && !leaving.current && !calm()) {
       e.preventDefault();
-      lift(a.dataset.project, boxOf(a.querySelector("img")));
-      leave(`/work/${a.dataset.project}/`);
+      if (a.pathname !== window.location.pathname) leave(a.dataset.to ?? a.getAttribute("href").replace(process.env.NEXT_PUBLIC_BASE_PATH || "", ""));
     }
   };
 
   return (
     <div className="page" ref={root} onClickCapture={onClick}>
-      {children}
+      <Rail current={current} cell={cell} />
+      <main>{children}</main>
       <button type="button" className="pill" onClick={home}>
         <RingIcon />
         All projects

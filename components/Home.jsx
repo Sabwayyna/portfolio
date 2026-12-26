@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import gsap from "gsap";
 import Carousel from "./Carousel";
-import SiteNav from "./SiteNav";
+import Rail from "./Rail";
 import { PROJECTS } from "@/content/projects";
 import { asset } from "@/lib/asset";
 import { boxOf, calm, land, lift, trip } from "@/lib/handoff";
@@ -20,6 +20,10 @@ export default function Home() {
   const [wide, setWide] = useState(false);
   const [failed, setFailed] = useState(false);
   const list = useRef(null);
+  const railList = useRef(null);
+  const railItems = useRef([]);
+  // Titles wait for the opening, unless it has already been seen.
+  const [waiting] = useState(() => !trip.seen);
   const router = useRouter();
 
   useEffect(() => {
@@ -50,9 +54,9 @@ export default function Home() {
 
   return (
     <div className={failed ? "home home-plain" : "home"}>
-      <SiteNav current="home" />
+      <Rail current="home" listRef={railList} itemsRef={railItems} waiting={waiting && !failed} />
       <h1 className="sr-only">Sabrina Wu, design portfolio</h1>
-      {wide && !failed && <Carousel onFail={() => setFailed(true)} />}
+      {wide && !failed && <Carousel onFail={() => setFailed(true)} listRef={railList} itemsRef={railItems} />}
       <ul className="stack" ref={list}>
         {PROJECTS.map((p) => (
           <li key={p.slug}>
