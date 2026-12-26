@@ -523,6 +523,16 @@ export const fragmentShader = /* glsl */ `
       d = smin(d, sdBridge(p, a, b, par.x, par.y, par.z), par.w);
     }
 
+    // Bare page, well clear of any card, thread, particle or tag. Most of the
+    // window is this, so leaving here is what keeps the ring quick.
+    if (
+      d > 9e5 &&
+      (tagOn <= 0.001 || dTag > 4.0) &&
+      uFocusParticles.x <= 0.001 &&
+      uIntro.x >= 0.999 &&
+      uCardParticles.x >= 0.80
+    ) discard;
+
     // Surface tension wobble, decays to zero so resting planes are dead flat.
     if (uWobble > 0.001) {
       float n = snoise(p * 0.012 + vec2(uTime * 0.22, uTime * -0.17));

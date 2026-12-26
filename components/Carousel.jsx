@@ -225,7 +225,7 @@ export default function Carousel({ onFail }) {
     });
 
     uniforms.uAtlas.value.dispose();
-    atlas.texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    atlas.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     uniforms.uAtlas.value = atlas.texture;
     uniforms.uGrid.value.set(atlas.grid[0], atlas.grid[1]);
     // Up front, not on completion: the cell each plane wears is derived from
@@ -1612,11 +1612,33 @@ export default function Carousel({ onFail }) {
     const keepUp = (ms) => {
       if (document.hidden || ms > 250) return;
       slow = Math.max(0, slow + (ms > 21 ? 1 : -1.5));
-      if (slow < 24 || sharpness <= 1) return;
+      if (slow < 14) return;
       slow = 0;
-      sharpness = Math.max(1, sharpness - 0.25);
-      renderer.setPixelRatio(sharpness);
-      awake = performance.now() + 500;
+      if (quick) brisk = Math.max(0.8, brisk - 0.2);
+      else sharpness = Math.max(1, sharpness - 0.25);
+    };
+
+    // Two levels of detail: fewer pixels while the ring is travelling, when
+    // nobody can see the difference, and all of them as soon as it settles.
+    let brisk = Math.min(sharpness, 1.25);
+    let quick = false;
+    let calmFrom = 0;
+    let ratio = sharpness;
+    const setDetail = (now) => {
+      const fast =
+        !interactive ||
+        dragging ||
+        picking ||
+        pinch !== null ||
+        Math.abs(spinVel) > 0.02 ||
+        gsap.isTweening(state);
+      if (fast) calmFrom = now + 90;
+      quick = now < calmFrom;
+      const want = quick ? Math.min(brisk, sharpness) : sharpness;
+      if (want === ratio) return false;
+      ratio = want;
+      renderer.setPixelRatio(want);
+      return true;
     };
 
     // Nothing moving means nothing to draw: the last frame stays up, and a
@@ -1735,7 +1757,9 @@ export default function Carousel({ onFail }) {
         meta.show(shown);
       }
 
-      const moved = changed();
+      if (interactive) textGroup.visible = false;
+      const resharpened = setDetail(now);
+      const moved = changed() || resharpened;
       const live =
         !interactive ||
         now < awake ||
