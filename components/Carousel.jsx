@@ -1608,14 +1608,28 @@ export default function Carousel({ onFail }) {
     let prevT = start;
 
     // A computer that cannot keep up draws slightly softer rather than slower.
-    let slow = 0;
+    // Judged by whether it helps: some browsers hold every page to 30 frames
+    // a second to save power, and there giving up detail would gain nothing.
+    let steady = 0; // running average of the time between frames
+    let trial = null; // the setting before the last cut, and the pace it had
+    let frames = 0;
+    let settled = false;
     const keepUp = (ms) => {
-      if (document.hidden || ms > 250) return;
-      slow = Math.max(0, slow + (ms > 21 ? 1 : -1.5));
-      if (slow < 14) return;
-      slow = 0;
-      if (quick) brisk = Math.max(0.8, brisk - 0.2);
-      else sharpness = Math.max(1, sharpness - 0.25);
+      if (settled || document.hidden || ms > 120) return;
+      steady = steady ? steady + (ms - steady) * 0.08 : ms;
+      if (++frames < 40) return;
+      frames = 0;
+      if (trial && steady > trial.pace * 0.88) {
+        brisk = trial.brisk;
+        sharpness = trial.sharpness;
+        settled = true;
+        return;
+      }
+      if (steady < 21 || (brisk <= 1 && sharpness <= 1.25)) return;
+      trial = { pace: steady, brisk, sharpness };
+      steady = 0;
+      brisk = Math.max(1, brisk - 0.25);
+      if (!quick) sharpness = Math.max(1.25, sharpness - 0.25);
     };
 
     // Two levels of detail: fewer pixels while the ring is travelling, when
