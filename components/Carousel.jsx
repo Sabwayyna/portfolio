@@ -560,9 +560,31 @@ export default function Carousel({ onFail }) {
     // `over` comes from the same hit test that decides the tag, so a click
     // only ever lands on the card the tag was offering.
     const onClick = () => {
-      if (!interactive || pointerTravel >= 5 || over < 0) return;
-      const i = over;
+      if (!interactive || pointerTravel >= 5) return;
+      // Falls back to testing the click itself, for one that lands before the
+      // hover has caught up: a quick tap, or the moment the opening ends.
+      const i = over >= 0 ? over : cardAt(pointer.x, pointer.y);
+      if (i < 0) return;
       pick(i, () => open(i));
+    };
+
+    const cardAt = (x, y) => {
+      const { x: w, y: h } = uniforms.uSize.value;
+      for (let i = 0; i < Math.round(params.count); i++) {
+        const p = uniforms.uPos.value[i];
+        const s = uniforms.uScale.value[i];
+        const c = Math.cos(uniforms.uRot.value[i]);
+        const n = Math.sin(uniforms.uRot.value[i]);
+        const dx = x - p.x;
+        const dy = y - p.y;
+        if (
+          Math.abs(dx * c + dy * n) <= w * 0.5 * s.x &&
+          Math.abs(-dx * n + dy * c) <= h * 0.5 * s.y
+        ) {
+          return i;
+        }
+      }
+      return -1;
     };
 
     // Tabbing through the list turns the ring to match.
