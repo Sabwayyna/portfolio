@@ -92,13 +92,20 @@ export default function Carousel({ onFail }) {
     // happen: the context is released explicitly rather than left to GC.
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer = new THREE.WebGLRenderer({
+        // The shader softens its own edges, so hardware smoothing would only
+        // cost time.
+        antialias: false,
+        alpha: true,
+        powerPreference: "high-performance",
+      });
     } catch (err) {
       console.error("[ring] could not create a WebGL context:", err);
       onFailRef.current?.();
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    let sharpness = Math.min(window.devicePixelRatio, 2);
+    renderer.setPixelRatio(sharpness);
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -1537,6 +1544,7 @@ export default function Carousel({ onFail }) {
             interactive = true;
             trip.seen = true;
             setReady(true);
+            wake();
             if (returning) zoomTo(0, 1.1);
           };
           gsap.to(rootEl, { opacity: 1, duration: 0.4, delay: carrying() ? 0.3 : 0 });
@@ -1599,10 +1607,47 @@ export default function Carousel({ onFail }) {
     const start = performance.now();
     let prevT = start;
 
+    // A computer that cannot keep up draws slightly softer rather than slower.
+    let slow = 0;
+    const keepUp = (ms) => {
+      if (document.hidden || ms > 250) return;
+      slow = Math.max(0, slow + (ms > 21 ? 1 : -1.5));
+      if (slow < 24 || sharpness <= 1) return;
+      slow = 0;
+      sharpness = Math.max(1, sharpness - 0.25);
+      renderer.setPixelRatio(sharpness);
+      awake = performance.now() + 500;
+    };
+
+    // Nothing moving means nothing to draw: the last frame stays up, and a
+    // tab left open costs no battery.
+    let drawn = 0;
+    let awake = start + 2000;
+    const wake = () => {
+      awake = performance.now() + 500;
+    };
+    window.addEventListener("resize", wake);
+    const changed = () => {
+      let h = state.shift * 9973;
+      for (let i = 0; i < Math.round(params.count); i++) {
+        const p = uniforms.uPos.value[i];
+        const k = uniforms.uScale.value[i];
+        h += (Math.round(p.x * 8) * 31 + Math.round(p.y * 8) * 17) * (i + 1);
+        h += (Math.round(k.x * 4000) + Math.round(k.z * 400) * 7) * (i + 3);
+        h += Math.round(uniforms.uLinkPar.value[i].x * 8) * (i + 5);
+      }
+      const t = uniforms.uTag.value;
+      h += Math.round(t.z * 400) * 3 + Math.round(t.w * 400) * 5;
+      const same = h === drawn;
+      drawn = h;
+      return !same;
+    };
+
     renderer.setAnimationLoop(() => {
       const now = performance.now();
       // Clamped, so a backgrounded tab does not resume with one huge step.
       const dt = Math.min(0.05, (now - prevT) / 1000);
+      const gap = now - prevT;
       prevT = now;
       uniforms.uTime.value = (now - start) * 0.001;
 
@@ -1690,7 +1735,17 @@ export default function Carousel({ onFail }) {
         meta.show(shown);
       }
 
-      renderer.render(scene, camera);
+      const moved = changed();
+      const live =
+        !interactive ||
+        now < awake ||
+        moved ||
+        particleAmount > 0 ||
+        cursor.amt > 0.004;
+      if (live) {
+        renderer.render(scene, camera);
+        keepUp(gap);
+      }
     });
 
     return () => {
@@ -1700,6 +1755,7 @@ export default function Carousel({ onFail }) {
       renderer.setAnimationLoop(null);
 
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", wake);
       listEl?.removeEventListener("focusin", onListFocus);
       gsap.killTweensOf(state);
       gsap.killTweensOf(rootEl);
