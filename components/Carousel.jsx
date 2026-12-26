@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as THREE from "three";
@@ -19,7 +19,8 @@ import { createTag, TAG_W, TAG_H } from "./ring/tag";
 import { createAsciiTexture } from "./ring/ascii";
 import { defaultParams } from "./ring/params";
 import { IMAGE_FILES, PROJECTS } from "./ring/projects";
-import { asset } from "@/lib/asset";
+import RingIcon from "./RingIcon";
+import { calm, carrying, land, lift, trip } from "@/lib/handoff";
 import {
   TAU,
   HALF_PI,
@@ -41,10 +42,6 @@ const blankTexture = () => {
   return t;
 };
 
-// Survives moving between pages, not a reload: coming back from a project
-// returns to that card instead of replaying the whole opening.
-let returnTo = -1;
-
 export default function Carousel({ onFail }) {
   const router = useRouter();
   const routerRef = useRef(router);
@@ -54,6 +51,11 @@ export default function Carousel({ onFail }) {
   const itemsRef = useRef([]);
   const loaderRef = useRef(null);
   const liveRef = useRef(null);
+  const centreRef = useRef(null);
+  // Set by the effect: the button and the ring share one zoom.
+  const zoomRef = useRef(null);
+  const [far, setFar] = useState(false);
+  const [ready, setReady] = useState(false);
   const cutRef = useRef(null);
   // Per side: the box that positions the lockup, the filtered wrapper the goo
   // happens inside, the two rows that melt within it, and one more row outside
@@ -65,6 +67,7 @@ export default function Carousel({ onFail }) {
 
   useEffect(() => {
     const container = containerRef.current;
+    const rootEl = container.parentElement;
     const listEl = listRef.current;
     const loaderEl = loaderRef.current;
     // Async work (atlas decode, the lil-gui import) can land after cleanup
@@ -342,7 +345,7 @@ export default function Carousel({ onFail }) {
 
     const stopPick = () => {
       if (!picking) return;
-      gsap.killTweensOf(state);
+      gsap.killTweensOf(state, "spin");
       picking = false;
     };
 
@@ -367,7 +370,7 @@ export default function Carousel({ onFail }) {
       spinVel = 0;
       settling = false;
       picking = true;
-      gsap.killTweensOf(state);
+      gsap.killTweensOf(state, "spin");
       gsap.to(state, {
         spin: target,
         // Root of the distance, not linear: a card eight slots round should
@@ -381,50 +384,112 @@ export default function Carousel({ onFail }) {
       });
     };
 
-    // The card grows and darkens into the black page it opens.
+    // Where a card is on the page, for the picture that travels to and from it.
+    const cardBox = (i) => {
+      const p = uniforms.uPos.value[i];
+      const k = uniforms.uScale.value[i];
+      const width = uniforms.uSize.value.x * k.x;
+      const height = uniforms.uSize.value.y * k.y;
+      return {
+        left: viewW / 2 + p.x - width / 2,
+        top: viewH / 2 - p.y - height / 2,
+        width,
+        height,
+        radius: uniforms.uRadius.value,
+        rotate: (-uniforms.uRot.value[i] * 180) / Math.PI,
+      };
+    };
+
     let leaving = false;
     const open = (i) => {
       if (leaving) return;
       leaving = true;
       const cell = uniforms.uScale.value[i].w;
       const { slug } = PROJECTS[cell];
-      returnTo = cell;
+      trip.cell = cell;
       const go = () => routerRef.current.push(`/work/${slug}/`);
-      if (reducedMotion.matches) return go();
-
-      const p = uniforms.uPos.value[i];
-      const w = uniforms.uSize.value.x;
-      const h = uniforms.uSize.value.y;
-      const el = document.createElement("div");
-      el.className = "handoff";
-      Object.assign(el.style, {
-        left: `${viewW / 2 + p.x - w / 2}px`,
-        top: `${viewH / 2 - p.y - h / 2}px`,
-        width: `${w}px`,
-        height: `${h}px`,
-        borderRadius: `${uniforms.uRadius.value}px`,
-        backgroundImage: `url("${asset(`cards/${slug}.webp`)}")`,
-      });
-      const shade = el.appendChild(document.createElement("i"));
-      document.body.appendChild(el);
-      gsap.to(shade, { opacity: 1, duration: 0.45, ease: "power1.in" });
-      gsap.to(el, {
-        left: 0,
-        top: 0,
-        width: viewW,
-        height: viewH,
-        borderRadius: 0,
-        duration: 0.55,
-        ease: "power3.inOut",
-        onComplete: go,
-      });
-      // The project page removes this. If it never arrives, do not strand
-      // the visitor behind a black sheet.
-      setTimeout(() => {
-        el.remove();
-        leaving = false;
-      }, 4000);
+      if (calm()) return go();
+      // Straight off the card, wherever it is on the ring. The rest of the
+      // page clears and the project picks the picture up from there.
+      lift(slug, cardBox(i));
+      gsap.to(rootEl, { opacity: 0, duration: 0.25, onComplete: go });
     };
+
+    /* --------------------------------------------------------------- zoom */
+    // state.shift is the camera: 1 is up against the front card, 0 is far
+    // enough back to see the whole ring. The opening travels the same line.
+    let pinch = null; // { from, to } while fingers are moving
+    let pinchTimer = 0;
+
+    const zoomTo = (v, duration = 0.95) => {
+      pinch = null;
+      clearTimeout(pinchTimer);
+      gsap.killTweensOf(state, "shift");
+      gsap.to(state, {
+        shift: v,
+        duration: calm() ? 0 : duration,
+        ease: "power3.inOut",
+      });
+      setFar(v === 0);
+    };
+
+    const pinchTo = (v) => {
+      if (!interactive) return;
+      if (!pinch) {
+        gsap.killTweensOf(state, "shift");
+        pinch = { from: state.shift, to: state.shift };
+        // Zoom in on whatever is under the cursor, not whatever is in front.
+        if (!picking && state.shift < 0.5 && over >= 0 && v > state.shift) {
+          pick(over);
+        }
+      }
+      pinch.to = clamp01(v);
+      clearTimeout(pinchTimer);
+      // Let go part way and it finishes the move that was begun.
+      pinchTimer = setTimeout(() => {
+        const moved = pinch.to - pinch.from;
+        const near = Math.abs(moved) > 0.12 ? moved > 0 : pinch.from > 0.5;
+        zoomTo(near ? 1 : 0, 0.55);
+      }, 160);
+    };
+
+    zoomRef.current = () => {
+      if (interactive) zoomTo(state.shift > 0.5 ? 0 : 1);
+    };
+
+    // Turn the ring one card at a time.
+    const step = (dir) => {
+      const cell = (shown + dir + PROJECTS.length) % PROJECTS.length;
+      for (let i = 0; i < Math.round(params.count); i++) {
+        if (uniforms.uScale.value[i].w === cell) return pick(i);
+      }
+    };
+
+    const onKey = (e) => {
+      if (!interactive || e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key;
+      if (k === "ArrowDown" || k === "ArrowRight") step(1);
+      else if (k === "ArrowUp" || k === "ArrowLeft") step(-1);
+      else if (k === "Escape" || k === "-") zoomTo(0);
+      else if (k === "+" || k === "=") zoomTo(1);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+
+    // Safari reports a trackpad pinch as a gesture; the others as a wheel
+    // event with ctrlKey set, handled in onWheel.
+    let gestureFrom = 1;
+    const onGestureStart = (e) => {
+      e.preventDefault();
+      gestureFrom = state.shift;
+    };
+    const onGesture = (e) => {
+      e.preventDefault();
+      if (!coarse) pinchTo(gestureFrom + Math.log2(Math.max(0.1, e.scale)) * 0.9);
+    };
+    window.addEventListener("gesturestart", onGestureStart, { passive: false });
+    window.addEventListener("gesturechange", onGesture, { passive: false });
 
     /* ------------------------------------------------------------ pointer */
     // World px, origin at screen centre, Y up — the space the shader works in,
@@ -483,6 +548,12 @@ export default function Carousel({ onFail }) {
     const hurry = () => tl?.timeScale(3.5);
 
     const onWheel = (e) => {
+      if (e.ctrlKey) {
+        // A pinch. Always ours, or the browser would scale the whole page.
+        e.preventDefault();
+        const step = Math.max(-40, Math.min(40, e.deltaY));
+        return pinchTo((pinch ? pinch.to : state.shift) - step * 0.012);
+      }
       if (!interactive) return hurry();
       e.preventDefault();
       // Trackpads send horizontal deltas too; take whichever dominates.
@@ -494,7 +565,27 @@ export default function Carousel({ onFail }) {
       spinVel = Math.max(-params.maxSpeed, Math.min(params.maxSpeed, spinVel));
     };
 
+    // Two fingers on a touchscreen.
+    const touches = new Map();
+    let spanFrom = 0;
+    let spanShift = 1;
+    const span = () => {
+      const [a, b] = [...touches.values()];
+      return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+    };
+
     const onPointerDown = (e) => {
+      if (e.pointerType === "touch") {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size === 2) {
+          spanFrom = span();
+          spanShift = state.shift;
+          dragging = false;
+          pointerTravel = 99; // so letting go is not a tap
+          endHold();
+        }
+        if (touches.size > 1) return;
+      }
       pointerTravel = 0;
       travelX = e.clientX;
       travelY = e.clientY;
@@ -516,6 +607,12 @@ export default function Carousel({ onFail }) {
     };
 
     const onPointerMove = (e) => {
+      if (touches.has(e.pointerId)) {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size === 2) {
+          return pinchTo(spanShift + Math.log2(span() / spanFrom) * 0.9);
+        }
+      }
       trackPointer(e);
 
       // From coordinates, not movementX/Y: those are zero for touch in Safari,
@@ -546,6 +643,7 @@ export default function Carousel({ onFail }) {
     };
 
     const onPointerUp = (e) => {
+      touches.delete(e.pointerId);
       // Releasing the capture fires a leave at the container even though the
       // cursor never went anywhere, so re-track before anything else.
       trackPointer(e);
@@ -565,7 +663,7 @@ export default function Carousel({ onFail }) {
       // hover has caught up: a quick tap, or the moment the opening ends.
       const i = over >= 0 ? over : cardAt(pointer.x, pointer.y);
       if (i < 0) return;
-      pick(i, () => open(i));
+      open(i);
     };
 
     const cardAt = (x, y) => {
@@ -630,7 +728,7 @@ export default function Carousel({ onFail }) {
         cursor.x,
         cursor.y,
         cursor.amt,
-        params.melt * fit,
+        params.melt * fit * (0.1 + 0.9 * state.shift),
       );
       uniforms.uMelt.value.set(
         params.meltReach * fit,
@@ -689,7 +787,7 @@ export default function Carousel({ onFail }) {
     const swellOf = (i) =>
       Math.max(
         0.05,
-        1 + params.swell * hoverF[i] - params.sideScale * sideF[i],
+        1 + params.swell * (1.7 - 0.7 * state.shift) * hoverF[i] - params.sideScale * sideF[i],
       );
 
     // Which card is at the front, and which is under the cursor.
@@ -701,12 +799,41 @@ export default function Carousel({ onFail }) {
     let particleAmount = 0;
     let particleFlow = 0;
 
+    // From far away one label in the middle of the ring takes over from the
+    // pair at the sides. It names the card being pointed at, or the one at
+    // the front when nothing is.
+    let named = -1;
+    let pointing = false;
+    const paintLabels = () => {
+      const s = interactive ? state.shift : 1;
+      const side = interactive ? smoothstep(0.55, 0.95, s) : 1;
+      for (const k of ["left", "right"]) {
+        const box = metaRef.current[k].box;
+        if (box) box.style.opacity = side;
+      }
+      const el = centreRef.current;
+      if (el) {
+        el.style.opacity = 1 - smoothstep(0.02, 0.35, s);
+        const cell = over >= 0 ? uniforms.uScale.value[over].w : shown;
+        if (cell >= 0 && cell !== named) {
+          named = cell;
+          el.children[0].textContent = PROJECTS[cell].name;
+          el.children[1].textContent = PROJECTS[cell].medium;
+          paintList();
+        }
+      }
+      if (pointing !== over >= 0) {
+        pointing = over >= 0;
+        container.style.cursor = pointing ? "pointer" : "";
+      }
+    };
+
     const paintList = () => {
       const items = itemsRef.current;
       for (let i = 0; i < items.length; i++) {
         const el = items[i];
         if (!el) continue;
-        const on = i === shown;
+        const on = i === (state.shift < 0.5 && named >= 0 ? named : shown);
         el.style.opacity = on ? "1" : "0.45";
         if (on) el.setAttribute("aria-current", "true");
         else el.removeAttribute("aria-current");
@@ -732,7 +859,23 @@ export default function Carousel({ onFail }) {
       // The stage transform. Everything in plane-pixels goes through g, which
       // is why the window fit rides in here rather than on a dozen params.
       const shift = clamp01(state.shift);
-      const g = (1 + (endScale - 1) * shift) * fit;
+      // Up close the cards fan out from the ring's centre. From far away they
+      // stand upright, so every one can be read, and the ring widens into an
+      // oval, which leaves room for them to be bigger.
+      const tilt = interactive ? shift : 1;
+      const wide = 1.6 - 0.6 * tilt;
+      const grow = 1.22 - 0.22 * tilt;
+      // Far away the whole ring fits the window, whatever its shape.
+      const across = 2 * params.ringRadius * radiusK;
+      const card = params.planeSize * planeK * grow;
+      const whole = Math.min(
+        (viewH - 176) / (across + card / (interactive ? 1.5 : 1)),
+        (viewW * 0.7) / (across * wide + card),
+      );
+      const g = whole + (endScale * fit - whole) * shift;
+      // Pointer effects are sized for the close view; ease them off with it.
+      const near = Math.max(0.28, Math.min(1, g / (endScale * fit)));
+
       const cx = posX * viewW * 0.5 * shift;
       const cy = params.posY * viewH * 0.5 * shift;
       const assembleOn =
@@ -758,7 +901,7 @@ export default function Carousel({ onFail }) {
 
       // Anything measured in plane long edges — hover reach, thread reach,
       // side falloff — comes off W, so the narrow bump reaches them for free.
-      const W = params.planeSize * planeK * g * assembleBoost;
+      const W = card * g * assembleBoost;
       const H = W / 1.5;
       uniforms.uSize.value.set(W, H);
       // Tracks the plane, not the window: a card 25% bigger with the same
@@ -840,7 +983,7 @@ export default function Carousel({ onFail }) {
         const cell = cellOf(sIdx);
 
         const angle = seedAngle + Math.sign(sIdx) * step * cum[n] + state.spin;
-        const px = Math.cos(angle) * Rnow + cx;
+        const px = Math.cos(angle) * Rnow * wide + cx;
         const py = Math.sin(angle) * Rnow + cy;
         rest[i].set(px, py);
 
@@ -865,7 +1008,7 @@ export default function Carousel({ onFail }) {
           const dist = Math.hypot(dx, dy);
           f = smoothstep(reach, reach * 0.22, dist) * cursor.amt * u;
           if (f > 0.0001 && dist > 0.0001) {
-            const lean = (params.pull * fit * f) / dist;
+            const lean = (params.pull * fit * near * tilt * f) / dist;
             toX = dx * lean;
             toY = dy * lean;
           }
@@ -899,7 +1042,7 @@ export default function Carousel({ onFail }) {
           const dy = py - focusPos.y;
           const dist = Math.hypot(dx, dy);
           if (dist > 0.0001) {
-            const away = (params.sidePush * fit * sideF[i]) / dist;
+            const away = (params.sidePush * fit * (0.55 + 0.45 * tilt) * sideF[i]) / dist;
             pushX = dx * away;
             pushY = dy * away;
           }
@@ -909,8 +1052,11 @@ export default function Carousel({ onFail }) {
           px + leanX[i] + pushX,
           py + leanY[i] + pushY,
         );
+        const turn = params.radial ? angle : angle + HALF_PI;
         uniforms.uRot.value[i] =
-          (params.radial ? angle : angle + HALF_PI) * launch;
+          tilt < 1
+            ? Math.atan2(Math.sin(turn), Math.cos(turn)) * tilt
+            : turn * launch;
 
         // The seed grows over its whole birth. The others are already there,
         // merged inside their parent, so they reach full size early and spend
@@ -1032,8 +1178,8 @@ export default function Carousel({ onFail }) {
       }
       uniforms.uFocusParticles.value.set(
         particleAmount,
-        params.focusParticleReach * fit,
-        Math.max(6, params.focusParticleCell * fit),
+        params.focusParticleReach * fit * near,
+        Math.max(6, params.focusParticleCell * fit * (0.55 + 0.45 * near)),
         params.focusParticleOpacity,
       );
       uniforms.uFocusParticleMotion.value.set(
@@ -1044,7 +1190,8 @@ export default function Carousel({ onFail }) {
       // Both tests, not either: the width covers a small window on a mouse,
       // `coarse` covers a large tablet. Re-tested every frame so a window
       // dragged across the threshold resolves instead of stranding the tag.
-      const wantTag = over >= 0 && !coarse && viewW > params.tagFrom;
+      const wantTag =
+        over >= 0 && !coarse && viewW > params.tagFrom && shift > 0.6;
       if (wantTag !== tagUp) {
         tagUp = wantTag;
         tag.show(wantTag);
@@ -1154,7 +1301,7 @@ export default function Carousel({ onFail }) {
 
       // Both are px into the distance field, so they scale with the ring or
       // the merge reads as a different material at a different window size.
-      uniforms.uK.value = params.goo * planeK * fit;
+      uniforms.uK.value = params.goo * planeK * fit * (0.25 + 0.75 * tilt);
       uniforms.uWobble.value =
         params.wobble * fit * (1 - smoothstep(0.2, 0.95, state.progress));
 
@@ -1218,6 +1365,8 @@ export default function Carousel({ onFail }) {
         delay: 0.25,
         onComplete: () => {
           interactive = true;
+          trip.seen = true;
+          setReady(true);
         },
       });
 
@@ -1361,11 +1510,13 @@ export default function Carousel({ onFail }) {
       splitText.build();
       tag.build();
       styleMeta();
-      if (returnTo < 0 && !reducedMotion.matches) return replay();
+      if (trip.cell < 0 && !trip.seen && !reducedMotion.matches) return replay();
 
-      // Straight to the finished ring, turned to the last project opened.
+      // Straight to the finished ring, close up on the project just closed,
+      // then back until all of them are in view.
       tl = gsap.timeline({ paused: true });
-      const cell = Math.max(0, returnTo);
+      const cell = Math.max(0, trip.cell);
+      const returning = trip.seen;
       const slot = TAU / Math.round(params.count);
       Object.assign(state, {
         progress: 1,
@@ -1375,10 +1526,27 @@ export default function Carousel({ onFail }) {
         spin: TAU + cell * slot,
       });
       if (loaderEl) loaderEl.style.opacity = "0";
+      if (returning && !calm()) gsap.set(rootEl, { opacity: 0 });
       atlas.ready.then(() => {
-        if (disposed) return;
-        interactive = true;
-        if (listEl) listEl.style.opacity = "1";
+        // Two frames, so the ring is laid out before anything lands on it.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (disposed) return;
+          if (listEl) listEl.style.opacity = "1";
+          const begin = () => {
+            if (disposed) return;
+            interactive = true;
+            trip.seen = true;
+            setReady(true);
+            if (returning) zoomTo(0, 1.1);
+          };
+          gsap.to(rootEl, { opacity: 1, duration: 0.4, delay: carrying() ? 0.3 : 0 });
+          if (!carrying()) return begin();
+          let front = 0;
+          for (let i = 0; i < Math.round(params.count); i++) {
+            if (uniforms.uScale.value[i].w === cell) front = i;
+          }
+          land(cardBox(front), { onLand: begin });
+        }));
       });
     };
 
@@ -1500,9 +1668,12 @@ export default function Carousel({ onFail }) {
         }
       }
 
+      if (pinch) state.shift += (pinch.to - state.shift) * chase(dt, 0.25);
+
       tickLoader(dt);
       updatePointer(dt);
       layout(dt);
+      paintLabels();
 
       // The name arrives with the card, not while one flicks past. A pick
       // drives spin by tween, so spinVel is zero throughout — without that
@@ -1531,6 +1702,11 @@ export default function Carousel({ onFail }) {
       window.removeEventListener("resize", onResize);
       listEl?.removeEventListener("focusin", onListFocus);
       gsap.killTweensOf(state);
+      gsap.killTweensOf(rootEl);
+      clearTimeout(pinchTimer);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("gesturestart", onGestureStart);
+      window.removeEventListener("gesturechange", onGesture);
       window.removeEventListener("wheel", onWheel);
       container.removeEventListener("pointerdown", onPointerDown);
       container.removeEventListener("pointermove", onPointerMove);
@@ -1566,11 +1742,16 @@ export default function Carousel({ onFail }) {
   }, []);
 
   return (
-    <>
+    <div className="carousel">
       {/* touch-none, or the browser claims the gesture for panning and the
           pointermove stream dies mid-drag. Nothing here scrolls — the swipe
           is the carousel. */}
-      <div ref={containerRef} className="fixed inset-0 touch-none" />
+      <div ref={containerRef} className="ring-stage fixed inset-0 touch-none" />
+
+      <div ref={centreRef} aria-hidden="true" className="ring-centre">
+        <strong />
+        <span />
+      </div>
 
       {/* Real links, so every project can be reached without the canvas. Sized from styleMeta, not a class,
           so it takes the narrow bump with every other label. */}
@@ -1580,7 +1761,7 @@ export default function Carousel({ onFail }) {
         style={{
           fontFamily: '"Satoshi", ui-sans-serif, system-ui, sans-serif',
         }}
-        className="ring-list fixed right-[5.5vw] top-[2.4vh] z-10 flex flex-col items-start leading-[1.4] tracking-[0.01em] text-[#0a0a0a] opacity-0"
+        className="ring-list fixed right-[2.2vw] top-[8.5vh] z-10 flex flex-col items-start leading-[1.4] tracking-[-0.03em] text-[#0a0a0a] opacity-0"
       >
         {PROJECTS.map((p, i) => (
           <li
@@ -1595,7 +1776,7 @@ export default function Carousel({ onFail }) {
             <Link
               href={`/work/${p.slug}/`}
               onClick={() => {
-                returnTo = i;
+                trip.cell = i;
               }}
             >
               {p.name}
@@ -1630,7 +1811,7 @@ export default function Carousel({ onFail }) {
               metaRef.current[side].box = el;
             }}
             aria-hidden="true"
-            className="pointer-events-none fixed top-1/2 z-10 -translate-y-1/2 tracking-[-0.01em] text-[#0a0a0a]"
+            className="pointer-events-none fixed top-1/2 z-10 -translate-y-1/2 tracking-[-0.04em] text-[#0a0a0a]"
           >
             <span
               ref={(el) => {
@@ -1671,7 +1852,7 @@ export default function Carousel({ onFail }) {
       <div
         ref={loaderRef}
         aria-hidden="true"
-        className="pointer-events-none fixed left-1/2 z-10 -translate-x-1/2 tracking-[-0.01em] text-[#0a0a0a]"
+        className="pointer-events-none fixed left-1/2 z-10 -translate-x-1/2 tracking-[-0.04em] text-[#0a0a0a]"
       />
 
       <div ref={liveRef} aria-live="polite" className="sr-only" />
@@ -1706,6 +1887,20 @@ export default function Carousel({ onFail }) {
           </filter>
         </defs>
       </svg>
-    </>
+
+      <p className="ring-hint" data-on={ready || undefined}>
+        {far ? "Scroll to turn, click a project to open it" : "Scroll to browse, pinch to zoom"}
+      </p>
+      <button
+        type="button"
+        className="pill"
+        data-on={ready || undefined}
+        disabled={!ready}
+        onClick={() => zoomRef.current?.()}
+      >
+        <RingIcon />
+        {far ? "Zoom in" : "All projects"}
+      </button>
+    </div>
   );
 }

@@ -35,6 +35,7 @@ export function createTag(params, uniforms) {
     const ctx = canvas.getContext("2d");
     ctx.scale(dpr, dpr);
     ctx.font = `${params.tagWeight} ${params.tagSize}px "${params.textFont}", ui-sans-serif, system-ui, sans-serif`;
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "-0.35px";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#fff";
 

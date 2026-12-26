@@ -24,8 +24,10 @@
   --paper: #fafafa;
   --ink: #0a0a0a;
   --quiet: #6b6b6b;
-  --gap: clamp(8px, 1.1vw, 18px);
-  --edge: clamp(16px, 1.8vw, 32px);
+  --edge: max(16px, 2.2vw);
+  --gap: clamp(10px, 1.4vw, 24px);
+  /* The carousel's card corner, so pictures match on every page. */
+  --corner: clamp(12px, 1.75vw, 30px);
 }
 
 html {
@@ -34,7 +36,8 @@ html {
 body {
   margin: 0;
   color: var(--ink);
-  font: 400 1.0625rem/1.5 "Satoshi", ui-sans-serif, system-ui, sans-serif;
+  font: 400 1.0625rem/1.45 "Satoshi", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.03em;
   -webkit-font-smoothing: antialiased;
 }
 canvas {
@@ -46,19 +49,20 @@ button:focus-visible {
   outline-offset: 4px;
 }
 
-/* ---- navigation: a column down the left, as on the old site ---- */
+/* ---- on every page ---- */
 .site-nav {
-  position: fixed;
+  position: absolute;
   z-index: 20;
-  top: 2.4vh;
+  top: 2.6vh;
   left: var(--edge);
+  right: var(--edge);
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  justify-content: space-between;
   line-height: 1.4;
 }
-.site-nav a:first-child {
-  margin-bottom: 1.4em;
+.site-nav span {
+  display: flex;
+  gap: 1.4em;
 }
 .site-nav a:hover,
 .ring-list a:hover {
@@ -66,7 +70,100 @@ button:focus-visible {
   text-underline-offset: 0.2em;
 }
 
-/* ---- home ---- */
+/* Always in the same place, and always means "step back and see them all". */
+.pill {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: 2.6vh;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 20px 0 16px;
+  border-radius: 22px;
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translateX(-50%);
+}
+.pill:hover {
+  background: #2c2c2c;
+}
+.pill:focus-visible {
+  outline-color: var(--ink);
+}
+
+/* The picture travelling between a card and its page. */
+.handoff {
+  position: fixed;
+  z-index: 25;
+  background: center / cover;
+  pointer-events: none;
+  will-change: left, top, width, height, transform;
+}
+
+/* ---- home: the ring ---- */
+.ring-stage {
+  cursor: grab;
+}
+.ring-stage:active {
+  cursor: grabbing;
+}
+.ring-centre {
+  position: fixed;
+  z-index: 10;
+  top: 50%;
+  left: 50%;
+  width: min(24vw, 40vh);
+  opacity: 0;
+  text-align: center;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.ring-centre strong,
+.ring-centre span {
+  display: block;
+}
+.ring-centre strong {
+  font-size: clamp(1.375rem, 2.1vw, 2.5rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.ring-centre span {
+  margin-top: 0.5em;
+  color: var(--quiet);
+}
+.ring-hint {
+  position: fixed;
+  z-index: 10;
+  left: var(--edge);
+  bottom: 2.6vh;
+  color: var(--quiet);
+  line-height: 44px;
+  pointer-events: none;
+}
+.carousel .pill,
+.ring-hint {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.carousel .pill[data-on],
+.ring-hint[data-on] {
+  opacity: 1;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .ring-hint {
+    display: none;
+  }
+}
+
+/* ---- home: the plain list ---- */
 .stack {
   display: none;
 }
@@ -74,7 +171,7 @@ button:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 32px var(--gap);
-  padding: 2.4vh var(--edge) 48px 200px;
+  padding: 10vh var(--edge) 48px;
 }
 .stack a {
   display: flex;
@@ -85,7 +182,7 @@ button:focus-visible {
 .stack img {
   width: 100%;
   height: auto;
-  border-radius: 14px;
+  border-radius: var(--corner);
 }
 .stack span + span {
   color: var(--quiet);
@@ -110,55 +207,52 @@ button:focus-visible {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 32px var(--gap);
-    padding: 2.4vh var(--edge) 48px 150px;
+    padding: 80px var(--edge) 48px;
   }
-}
-
-/* The card on its way to becoming the page. */
-.handoff {
-  position: fixed;
-  z-index: 50;
-  overflow: hidden;
-  background: #000 center / cover;
-}
-.handoff i {
-  position: absolute;
-  inset: 0;
-  background: #000;
-  opacity: 0;
 }
 
 /* ---- project and about pages ---- */
 .page {
   min-height: 100svh;
-  padding: 2.4vh var(--edge) 64px;
+  padding: 0 var(--edge) 140px;
 }
-.page main {
-  margin-left: clamp(120px, 14vw, 240px);
+
+/* Number and name left, medium right: the carousel's own labels. */
+.label {
+  display: flex;
+  align-items: baseline;
+  padding: calc(2.6vh + 3.6rem) 0 clamp(14px, 2.4vh, 26px);
+  line-height: 1.2;
 }
-.page-dark {
-  --quiet: #9a9a9a;
-  background: #000;
-  color: #fff;
+.label .num {
+  width: 3.6vw;
+  min-width: 2.2rem;
+  font: 400 max(0.9375rem, 1.11vw) "Geist", ui-sans-serif, system-ui, sans-serif;
 }
-html:has(.page-dark) {
-  background: #000;
-  color-scheme: dark;
-}
-.page h1 {
-  max-width: 18ch;
-  margin: 0 0 clamp(28px, 6vh, 72px);
-  font-size: clamp(2.25rem, 5.6vw, 6rem);
+.label h1,
+.label .medium {
+  font-size: max(1.375rem, 1.67vw);
   font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.035em;
-  text-wrap: balance;
+  letter-spacing: -0.04em;
+}
+.label .medium {
+  margin-left: auto;
 }
 
 .row {
   display: flex;
   gap: var(--gap);
-  margin-bottom: var(--gap);
+  width: min(100%, 1240px);
+  margin: 0 auto var(--gap);
+}
+/* One portrait piece on its own: sized to be seen whole. */
+.row-tall {
+  width: min(100%, calc(92svh * var(--shape)));
+}
+/* The opening piece always fits the window whole, like a card. */
+.row-lead {
+  width: min(100%, calc((100svh - 7.6vh - 11.6rem) * var(--shape)));
+  border-radius: var(--corner);
 }
 .row figure {
   position: relative;
@@ -172,33 +266,40 @@ html:has(.page-dark) {
   display: block;
   width: 100%;
   height: auto;
+  border-radius: var(--corner);
 }
 .row iframe {
   aspect-ratio: 16 / 9;
   border: 0;
 }
-/* One portrait piece on its own: sized to be seen whole. */
-.row-tall figure {
-  flex: none;
-  width: min(100%, calc(92svh * var(--r)));
-}
 .row button {
   position: absolute;
   right: 16px;
   bottom: 16px;
-  padding: 8px 14px;
-  border-radius: 99px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
   background: #fff;
-  color: #000;
+  color: var(--ink);
   font-size: 0.9375rem;
   cursor: pointer;
 }
 
 .notes {
   display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: var(--gap);
-  margin: clamp(32px, 6vh, 64px) 0 clamp(56px, 11vh, 120px);
+  grid-template-columns: 1fr 1fr;
+  /* Wide enough for the button to pass between the columns, not over them. */
+  gap: 190px;
+  width: min(100%, 1240px);
+  margin: clamp(64px, 13vh, 140px) auto clamp(56px, 11vh, 120px);
+}
+.notes h2 {
+  margin-bottom: 0.7em;
+  font-size: clamp(1.75rem, 2.7vw, 3rem);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
 }
 .notes ul {
   color: var(--quiet);
@@ -218,53 +319,58 @@ html:has(.page-dark) {
   text-underline-offset: 0.2em;
 }
 
-.next {
+.neighbours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px var(--gap);
+  width: min(100%, 1240px);
+  margin: clamp(72px, 15vh, 160px) auto 0;
+}
+.neighbours a {
   display: flex;
-  align-items: flex-end;
-  gap: 24px;
-  margin-top: clamp(72px, 14vh, 160px);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 16px;
 }
-.next img {
-  width: clamp(120px, 24vw, 380px);
+.neighbours img {
+  width: 100%;
   height: auto;
-  border-radius: 14px;
+  border-radius: var(--corner);
 }
-.next span {
+.neighbours span + span {
   color: var(--quiet);
 }
-.next strong {
-  display: block;
-  color: #fff;
-  font-size: clamp(1.75rem, 3.6vw, 3.75rem);
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-}
-.next:hover strong {
+.neighbours a:hover span:first-of-type {
   text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.14em;
+  text-underline-offset: 0.2em;
 }
 
 .about {
   display: grid;
-  grid-template-columns: 5fr 6fr;
-  gap: clamp(24px, 4vw, 72px);
-  align-items: start;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(24px, 5vw, 88px);
+  align-items: center;
+  width: min(100%, 1180px);
+  margin: 0 auto;
+  padding-top: calc(2.6vh + 5rem);
 }
 .about > img {
   width: 100%;
   height: auto;
+  border-radius: var(--corner);
 }
-.page .about h1 {
+.about h1 {
   margin-bottom: 0.6em;
-  font-size: clamp(2.25rem, 4.2vw, 4.5rem);
+  font-size: clamp(2rem, 3.4vw, 3.75rem);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.055em;
 }
 .about dl {
   display: grid;
-  grid-template-columns: 7rem 1fr;
+  grid-template-columns: 6.5rem 1fr;
   gap: 4px 0;
-  margin: 2.5em 0;
+  margin: 2em 0;
 }
 .about dt,
 .credit {
@@ -274,46 +380,43 @@ html:has(.page-dark) {
   font-size: 0.9375rem;
 }
 
+@media (max-width: 960px) {
+  .notes {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    width: min(100%, 620px);
+  }
+}
+
 /* ---- phones ---- */
 @media (max-width: 640px) {
   .site-nav {
-    position: static;
-    flex-direction: row;
-    gap: 20px;
-    padding: 16px var(--edge);
+    top: 10px;
   }
   .site-nav a {
     padding: 8px 0;
-  }
-  .site-nav a:first-child {
-    margin: 0 auto 0 0;
   }
   .stack,
   .home-plain .stack {
     display: grid;
     grid-template-columns: 1fr;
     gap: 32px;
-    padding: 8px var(--edge) 48px;
+    padding: 68px var(--edge) 48px;
   }
-  .page {
-    padding: 0 0 48px;
+  .label {
+    padding-top: 76px;
   }
-  .page main {
-    margin: 16px var(--edge) 0;
-  }
-  .row,
-  .notes,
-  .about {
-    display: block;
+  .row {
+    flex-direction: column;
+    width: 100%;
   }
   .row figure {
-    width: 100%;
-    margin-bottom: 12px;
+    flex: none;
   }
-  .notes ul {
-    margin-bottom: 24px;
+  .about {
+    grid-template-columns: 1fr;
   }
-  .about > img {
-    margin-bottom: 32px;
+  .about {
+    padding-top: 68px;
   }
 }

@@ -109,7 +109,7 @@ export function defaultParams() {
     textSize: 41,
     textFont: "Satoshi",
     textWeight: 500,
-    textTracking: 0, // em
+    textTracking: -0.045, // em
     textColor: "#0a0a0a",
     textAt: 0.42, // fraction of the spread
     textTime: 0.95,
@@ -123,9 +123,9 @@ export function defaultParams() {
     // -- the meta either side of the ring --------------------------------
     // [number . name] left, [type . year] right. Insets and gaps in vw so the
     // pairs hold their relationship as the window changes.
-    metaLeft: 5.5,
-    metaRight: 5.5,
-    metaGapL: 4.7,
+    metaLeft: 2.2,
+    metaRight: 2.2,
+    metaGapL: 2.4,
     metaGapR: 3.6,
     metaWidth: 34, // this box is the filter region
     nameSize: (24 / 1440) * 100, // vw, quoted at 1440
