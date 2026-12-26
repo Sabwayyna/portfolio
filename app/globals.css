@@ -64,6 +64,9 @@ button:focus-visible {
   align-items: flex-start;
   line-height: 1.4;
 }
+.rail > a:first-child {
+  margin-bottom: 1.4em;
+}
 .rail ul {
   margin-top: 1.4em;
   font-size: 0.9375rem;
@@ -220,6 +223,9 @@ button:focus-visible {
 }
 
 /* ---- project and about pages ---- */
+.page {
+  overflow-x: clip;
+}
 .page main {
   padding: var(--top) calc(var(--edge) + var(--rail)) 96px;
 }
@@ -412,40 +418,61 @@ figure:hover .bar,
   margin-top: 1em;
 }
 .prose a,
-.credit a,
 .about dd a {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
 }
 
-.about {
-  gap: calc(var(--gap) * 2.4);
+/* The picture and the text as one group, in the middle of the window. */
+.page main:has(.about) {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding-bottom: var(--top);
 }
-.about > img {
+.about {
+  grid-template-columns: minmax(0, 380px) auto;
+  gap: clamp(40px, 5vw, 84px);
+  align-items: center;
+}
+.portrait {
+  position: relative;
+}
+.portrait canvas {
+  position: absolute;
+  pointer-events: none;
+}
+@media (hover: none) {
+  .portrait canvas {
+    display: none;
+  }
+}
+.portrait img {
+  position: relative;
   width: 100%;
   height: auto;
   border-radius: var(--corner);
 }
 .about h1 {
-  margin: -0.12em 0 0.6em;
+  margin-bottom: 0.7em;
   font-size: clamp(1.75rem, 2.7vw, 3rem);
   font-weight: 500;
   line-height: 1.04;
   letter-spacing: -0.05em;
 }
+.about .prose span {
+  display: block;
+}
 .about dl {
-  display: grid;
-  grid-template-columns: 6rem 1fr;
-  gap: 4px 0;
-  margin: 2em 0;
+  margin-top: 1.9em;
 }
-.about dt,
-.credit {
+.about dl div {
+  display: flex;
+}
+.about dt {
+  width: 4rem;
   color: var(--quiet);
-}
-.credit {
-  font-size: 0.9375rem;
 }
 
 /* ---- no room for a column beside the work ---- */
@@ -495,6 +522,10 @@ figure:hover .bar,
   }
   .notes {
     gap: 24px;
+  }
+  .page main:has(.about) {
+    min-height: calc(100svh - 130px);
+    padding-bottom: 96px;
   }
   .about {
     gap: 28px;

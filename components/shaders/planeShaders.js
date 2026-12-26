@@ -620,7 +620,10 @@ export const fragmentShader = /* glsl */ `
     // hovered card reads as the lit one. Untextured, uColor is already almost
     // black and there is nothing here to see — which is fine, that mode exists
     // to read the goo's silhouette.
-    col *= mix(dm1, dm0, nearest);
+    // Above 1 it works the other way: that much of the card gives way to the
+    // page, for when a title in the list is pointing at a different one.
+    float dm = mix(dm1, dm0, nearest);
+    col = mix(col * min(dm, 1.0), uPage, clamp(dm - 1.0, 0.0, 1.0));
 
     // A touch of lift where the lip is steepest, so the band reads as a
     // surface catching light rather than only a warp.

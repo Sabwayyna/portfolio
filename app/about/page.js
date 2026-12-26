@@ -1,3 +1,4 @@
+import Portrait from "@/components/Portrait";
 import Shell from "@/components/Shell";
 import { SITE } from "@/content/site";
 import { asset } from "@/lib/asset";
@@ -5,52 +6,42 @@ import { asset } from "@/lib/asset";
 export const metadata = { title: "About" };
 
 export default function About() {
-  const [hello, ...rest] = SITE.about;
+  const { name, text, links } = SITE.about;
   return (
     <Shell current="about">
       <div className="about">
-        <img
+        <Portrait
           src={asset("work/about/portrait.webp")}
-          alt="Sabrina Wu leaning on the back of a chair"
+          alt="Sabrina leaning on the back of a chair"
           width="1088"
           height="1107"
         />
         <div>
-          <h1>{hello}</h1>
+          <h1>{name}</h1>
           <div className="prose">
-            {rest.map((t) => (
-              <p key={t}>{t}</p>
+            {text.map((lines) => (
+              <p key={lines[0]}>
+                {lines.map((l) => (
+                  <span key={l}>{l}</span>
+                ))}
+              </p>
             ))}
           </div>
           <dl>
-            <dt>Email</dt>
-            <dd>
-              <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
-            </dd>
-            <dt>Instagram</dt>
-            <dd>
-              <a href={SITE.instagram.href} target="_blank" rel="noreferrer">
-                {SITE.instagram.label}
-              </a>
-            </dd>
-            <dt>LinkedIn</dt>
-            <dd>
-              <a href={SITE.linkedin.href} target="_blank" rel="noreferrer">
-                {SITE.linkedin.label}
-              </a>
-            </dd>
+            {links.map((l) => (
+              <div key={l.label}>
+                <dt>{l.label}</dt>
+                <dd>
+                  <a
+                    href={l.href}
+                    {...(l.href.startsWith("http") && { target: "_blank", rel: "noreferrer" })}
+                  >
+                    {l.text}
+                  </a>
+                </dd>
+              </div>
+            ))}
           </dl>
-          <p className="credit">
-            Carousel adapted from Viscose by{" "}
-            <a href="https://github.com/Yousuf-developer" target="_blank" rel="noreferrer">
-              Yousuf Soomro
-            </a>{" "}
-            and{" "}
-            <a href="https://github.com/MegD1/Ice-works-showcase" target="_blank" rel="noreferrer">
-              ICE WORKS
-            </a>
-            .
-          </p>
         </div>
       </div>
     </Shell>

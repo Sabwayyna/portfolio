@@ -61,6 +61,7 @@ export const PROJECTS = [
       "This motion graphic poster captures the relentless pursuit of immortality through a single, turning Chinese character: 永 (forever). In its continuous motion, the character embodies Emperor Qin’s vision—an army of terracotta warriors standing in eternal vigilance, bound to him beyond death. The stark transformation of the glyph reflects the weight of permanence, ambition, and the unyielding desire to transcend time.",
     ],
     rows: [
+      [{ video: "book", w: 960, h: 688, alt: "The Silent Vigil book, its pages turning on a black table" }],
       [
         { video: "poster-1", w: 1080, h: 1666, alt: "The Silent Vigil poster built from a field of small dots" },
         { video: "poster-2", w: 720, h: 1112, alt: "The Silent Vigil poster with a turning white character" },

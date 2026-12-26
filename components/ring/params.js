@@ -1,3 +1,4 @@
+import { SITE } from "@/content/site";
 import { PROJECTS } from "./projects";
 
 export const EASES = [
@@ -105,8 +106,8 @@ export function defaultParams() {
     pickEase: "power3.inOut",
 
     // -- the intro heading, in the scene ---------------------------------
-    text: "Sabrina Wu",
-    textSize: 41,
+    text: SITE.welcome,
+    textSize: 30,
     textFont: "Satoshi",
     textWeight: 500,
     textTracking: -0.045, // em

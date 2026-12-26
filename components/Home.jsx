@@ -7,6 +7,7 @@ import gsap from "gsap";
 import Carousel from "./Carousel";
 import Rail from "./Rail";
 import { PROJECTS } from "@/content/projects";
+import { SITE } from "@/content/site";
 import { asset } from "@/lib/asset";
 import { boxOf, calm, land, lift, trip } from "@/lib/handoff";
 
@@ -55,7 +56,7 @@ export default function Home() {
   return (
     <div className={failed ? "home home-plain" : "home"}>
       <Rail current="home" listRef={railList} itemsRef={railItems} waiting={waiting && !failed} />
-      <h1 className="sr-only">Sabrina Wu, design portfolio</h1>
+      <h1 className="sr-only">{SITE.welcome}</h1>
       {wide && !failed && <Carousel onFail={() => setFailed(true)} listRef={railList} itemsRef={railItems} />}
       <ul className="stack" ref={list}>
         {PROJECTS.map((p) => (

@@ -708,6 +708,38 @@ export default function Carousel({ onFail, listRef, itemsRef }) {
     };
     listEl?.addEventListener("focusin", onListFocus);
 
+    // Pointing at a title points at its card. From far away the others step
+    // back; up close the ring turns to it, once the cursor has settled.
+    let aimed = -1;
+    let aimTimer = 0;
+    const cardOf = (cell) => {
+      for (let i = 0; i < Math.round(params.count); i++) {
+        if (uniforms.uScale.value[i].w === cell) return i;
+      }
+      return -1;
+    };
+    const onListOver = (e) => {
+      if (e.pointerType === "touch") return;
+      const cell = itemsRef.current.findIndex((el) => el?.contains(e.target));
+      if (cell === aimed) return;
+      aimed = cell;
+      clearTimeout(aimTimer);
+      if (cell < 0) return;
+      aimTimer = setTimeout(() => {
+        if (interactive && !leaving && aimed === cell && state.shift > 0.5) {
+          spinVel = 0;
+          settling = false;
+          pick(cardOf(cell));
+        }
+      }, 160);
+    };
+    const onListOut = () => {
+      aimed = -1;
+      clearTimeout(aimTimer);
+    };
+    listEl?.addEventListener("pointerover", onListOver);
+    listEl?.addEventListener("pointerleave", onListOut);
+
     // On the window, so scrolling works over the menu and the list as well.
     window.addEventListener("wheel", onWheel, { passive: false });
     container.addEventListener("pointerdown", onPointerDown);
@@ -790,6 +822,9 @@ export default function Carousel({ onFail, listRef, itemsRef }) {
     // The other half of it: how much a plane is standing aside for the card
     // being pointed at. Zero on that card, zero when there isn't one.
     const sideF = new Float32Array(MAX_PLANES);
+    // And how much it is giving way to one named in the list.
+    const aimF = new Float32Array(MAX_PLANES);
+    let aimCard = -1;
     // Where the hovered card is, latched at the end of a frame for the next
     // one. The hit test runs inside the loop and every plane needs an answer
     // before the loop reaches that card, so this is deliberately one frame
@@ -831,10 +866,11 @@ export default function Carousel({ onFail, listRef, itemsRef }) {
         el.style.opacity = 1 - smoothstep(0.02, 0.35, s);
         // Rests on the name of the site, and names a card while it is
         // pointed at. Held a moment so crossing a gap does not flicker.
-        if (over >= 0) idleFrom = now + 220;
+        const lit = over >= 0 ? over : aimCard;
+        if (lit >= 0) idleFrom = now + 220;
         const cell =
-          over >= 0
-            ? uniforms.uScale.value[over].w
+          lit >= 0
+            ? uniforms.uScale.value[lit].w
             : now < idleFrom && s < 0.5
               ? named
               : -1;
@@ -843,7 +879,7 @@ export default function Carousel({ onFail, listRef, itemsRef }) {
           paintList();
           const [name, note] =
             cell < 0
-              ? SITE.centre
+              ? [SITE.welcome, ""]
               : [PROJECTS[cell].name, PROJECTS[cell].medium];
           gsap.killTweensOf(el.children);
           gsap.to(el.children, {
@@ -1017,6 +1053,8 @@ export default function Carousel({ onFail, listRef, itemsRef }) {
       let overI = -1;
       // Which card the rest are standing aside for, from last frame.
       const focusI = track ? over : -1;
+      const aiming = aimed >= 0 && over < 0 && interactive && shift < 0.5;
+      aimCard = -1;
 
       for (let i = 0; i < count; i++) {
         const sIdx = signedOffset(i);
@@ -1119,11 +1157,17 @@ export default function Carousel({ onFail, listRef, itemsRef }) {
             : easeOutCubic(clamp01((u - 0.06) / 0.36));
         // The swell rides on the birth scale rather than uSize, so a plane
         // under the cursor grows about its own centre.
+        const chosen = aiming && cell === aimed;
+        if (chosen) aimCard = i;
+        const away = aiming && !chosen ? 1 : 0;
+        aimF[i] += (away - aimF[i]) * chase(dt, 0.12);
+        if (Math.abs(away - aimF[i]) < 0.002) aimF[i] = away;
+        if (chosen) hoverF[i] += (0.55 - hoverF[i]) * kRise;
         const sw = swellOf(i);
         uniforms.uScale.value[i].set(
           sx * sw,
           sy * sw,
-          1 - params.sideDim * sideF[i],
+          1 - params.sideDim * sideF[i] + 0.4 * aimF[i],
           cell,
         );
 
@@ -1166,7 +1210,11 @@ export default function Carousel({ onFail, listRef, itemsRef }) {
         !coarse &&
         interactive &&
         spread > 0.995;
-      const wantedParticleCard = focusParticlesOn ? over : -1;
+      const wantedParticleCard = focusParticlesOn
+        ? over >= 0
+          ? over
+          : aimCard
+        : -1;
       if (particleCard < 0 && wantedParticleCard >= 0) {
         particleCard = wantedParticleCard;
         particleFlow = 0;
@@ -1833,6 +1881,9 @@ export default function Carousel({ onFail, listRef, itemsRef }) {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("resize", wake);
       listEl?.removeEventListener("focusin", onListFocus);
+      listEl?.removeEventListener("pointerover", onListOver);
+      listEl?.removeEventListener("pointerleave", onListOut);
+      clearTimeout(aimTimer);
       gsap.killTweensOf(state);
       gsap.killTweensOf(rootEl);
       clearTimeout(pinchTimer);
@@ -1882,8 +1933,8 @@ export default function Carousel({ onFail, listRef, itemsRef }) {
       <div ref={containerRef} className="ring-stage fixed inset-0 touch-none" />
 
       <div ref={centreRef} aria-hidden="true" className="ring-centre">
-        <strong>{SITE.centre[0]}</strong>
-        <span>{SITE.centre[1]}</span>
+        <strong>{SITE.welcome}</strong>
+        <span />
       </div>
 
       {/* Three rows per side, identical in structure and all carrying both
