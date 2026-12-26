@@ -1,0 +1,319 @@
+@import "tailwindcss";
+
+/* Family names here have to match the strings in components/ring/params.js. */
+@font-face {
+  font-family: "Satoshi";
+  src: url("./fonts/Satoshi-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("./fonts/Satoshi-Medium.otf") format("opentype");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("./fonts/Geist-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --paper: #fafafa;
+  --ink: #0a0a0a;
+  --quiet: #6b6b6b;
+  --gap: clamp(8px, 1.1vw, 18px);
+  --edge: clamp(16px, 1.8vw, 32px);
+}
+
+html {
+  background: var(--paper);
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 400 1.0625rem/1.5 "Satoshi", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+canvas {
+  display: block;
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+/* ---- navigation: a column down the left, as on the old site ---- */
+.site-nav {
+  position: fixed;
+  z-index: 20;
+  top: 2.4vh;
+  left: var(--edge);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.4;
+}
+.site-nav a:first-child {
+  margin-bottom: 1.4em;
+}
+.site-nav a:hover,
+.ring-list a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ---- home ---- */
+.stack {
+  display: none;
+}
+.home-plain .stack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 32px var(--gap);
+  padding: 2.4vh var(--edge) 48px 200px;
+}
+.stack a {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.stack img {
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+}
+.stack span + span {
+  color: var(--quiet);
+}
+
+@media (min-width: 641px) and (min-aspect-ratio: 1/1) {
+  html:has(.home:not(.home-plain)) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  /* Stays readable when a card sweeps underneath: black on paper, white on
+     black artwork. */
+  .home:not(.home-plain) .site-nav {
+    color: #fff;
+    mix-blend-mode: difference;
+  }
+}
+/* Upright tablets: the list, two across. */
+@media (min-width: 641px) and (max-aspect-ratio: 0.9999/1) {
+  .stack,
+  .home-plain .stack {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px var(--gap);
+    padding: 2.4vh var(--edge) 48px 150px;
+  }
+}
+
+/* The card on its way to becoming the page. */
+.handoff {
+  position: fixed;
+  z-index: 50;
+  overflow: hidden;
+  background: #000 center / cover;
+}
+.handoff i {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+}
+
+/* ---- project and about pages ---- */
+.page {
+  min-height: 100svh;
+  padding: 2.4vh var(--edge) 64px;
+}
+.page main {
+  margin-left: clamp(120px, 14vw, 240px);
+}
+.page-dark {
+  --quiet: #9a9a9a;
+  background: #000;
+  color: #fff;
+}
+html:has(.page-dark) {
+  background: #000;
+  color-scheme: dark;
+}
+.page h1 {
+  max-width: 18ch;
+  margin: 0 0 clamp(28px, 6vh, 72px);
+  font-size: clamp(2.25rem, 5.6vw, 6rem);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.row {
+  display: flex;
+  gap: var(--gap);
+  margin-bottom: var(--gap);
+}
+.row figure {
+  position: relative;
+  flex: var(--r) 1 0;
+  min-width: 0;
+  margin: 0;
+}
+.row img,
+.row video,
+.row iframe {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.row iframe {
+  aspect-ratio: 16 / 9;
+  border: 0;
+}
+/* One portrait piece on its own: sized to be seen whole. */
+.row-tall figure {
+  flex: none;
+  width: min(100%, calc(92svh * var(--r)));
+}
+.row button {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  padding: 8px 14px;
+  border-radius: 99px;
+  background: #fff;
+  color: #000;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.notes {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: var(--gap);
+  margin: clamp(32px, 6vh, 64px) 0 clamp(56px, 11vh, 120px);
+}
+.notes ul {
+  color: var(--quiet);
+}
+.prose {
+  max-width: 62ch;
+  font-size: 1.1875rem;
+}
+.prose p + p {
+  margin-top: 1em;
+}
+.prose a,
+.credit a,
+.about dd a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.next {
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+  margin-top: clamp(72px, 14vh, 160px);
+}
+.next img {
+  width: clamp(120px, 24vw, 380px);
+  height: auto;
+  border-radius: 14px;
+}
+.next span {
+  color: var(--quiet);
+}
+.next strong {
+  display: block;
+  color: #fff;
+  font-size: clamp(1.75rem, 3.6vw, 3.75rem);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.next:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.14em;
+}
+
+.about {
+  display: grid;
+  grid-template-columns: 5fr 6fr;
+  gap: clamp(24px, 4vw, 72px);
+  align-items: start;
+}
+.about > img {
+  width: 100%;
+  height: auto;
+}
+.page .about h1 {
+  margin-bottom: 0.6em;
+  font-size: clamp(2.25rem, 4.2vw, 4.5rem);
+}
+.about dl {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 4px 0;
+  margin: 2.5em 0;
+}
+.about dt,
+.credit {
+  color: var(--quiet);
+}
+.credit {
+  font-size: 0.9375rem;
+}
+
+/* ---- phones ---- */
+@media (max-width: 640px) {
+  .site-nav {
+    position: static;
+    flex-direction: row;
+    gap: 20px;
+    padding: 16px var(--edge);
+  }
+  .site-nav a {
+    padding: 8px 0;
+  }
+  .site-nav a:first-child {
+    margin: 0 auto 0 0;
+  }
+  .stack,
+  .home-plain .stack {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding: 8px var(--edge) 48px;
+  }
+  .page {
+    padding: 0 0 48px;
+  }
+  .page main {
+    margin: 16px var(--edge) 0;
+  }
+  .row,
+  .notes,
+  .about {
+    display: block;
+  }
+  .row figure {
+    width: 100%;
+    margin-bottom: 12px;
+  }
+  .notes ul {
+    margin-bottom: 24px;
+  }
+  .about > img {
+    margin-bottom: 32px;
+  }
+}
