@@ -432,8 +432,10 @@ export default function Carousel({ onFail, listRef, itemsRef }) {
     let pinch = null; // { from, to } while fingers are moving
     let pinchTimer = 0;
 
+    let bound = 1; // where the camera is headed
     const zoomTo = (v, duration = 1.25) => {
       pinch = null;
+      bound = v;
       clearTimeout(pinchTimer);
       gsap.killTweensOf(state, "shift");
       gsap.to(state, {
@@ -1799,7 +1801,7 @@ export default function Carousel({ onFail, listRef, itemsRef }) {
         spinVel === 0 &&
         // Never while travelling: the words change before they are seen or
         // once the card has arrived.
-        (state.shift > 0.97 || state.shift < 0.4) &&
+        (state.shift < 0.4 || (state.shift > 0.97 && bound === 1)) &&
         shown >= 0 &&
         shown !== announced
       ) {
